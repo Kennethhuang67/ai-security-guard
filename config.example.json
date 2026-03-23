@@ -1,0 +1,27 @@
+{
+  "llm": {
+    "provider": "ollama",
+    "model": "qwen3.5:32b",
+    "base_url": "http://localhost:11434",
+    "api_key": ""
+  },
+  "scanning": {
+    "auto_scan_new_skills": true,
+    "auto_scan_env_files": true,
+    "scan_on_deploy": true
+  },
+  "logging": {
+    "log_file": "data/security-logs.jsonl",
+    "retention_days": 90,
+    "log_level": "INFO"
+  },
+  "thresholds": {
+    "block_score": 80,
+    "warn_score": 50,
+    "log_score": 20
+  },
+  "weekly_report": {
+    "enabled": true,
+    "auto_update_patterns": true
+  }
+}
