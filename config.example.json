@@ -23,5 +23,31 @@
   "weekly_report": {
     "enabled": true,
     "auto_update_patterns": true
+  },
+  "honeypot": {
+    "enabled": true,
+    "auto_respond": true,
+    "trigger_score": 60,
+    "log_file": "data/honeypot-logs.jsonl",
+    "fake_data_types": ["api_key", "system_prompt", "db_schema"]
+  },
+  "canary": {
+    "enabled": true,
+    "auto_check": true,
+    "formats": ["openai", "anthropic", "google"],
+    "default_placement": "env.example",
+    "tokens_file": "data/canary-tokens.json",
+    "triggers_file": "data/canary-triggers.jsonl",
+    "honeypot_response": true,
+    "rotate_interval_days": 30
+  },
+  "ip_blocker": {
+    "enabled": true,
+    "auto_block": true,
+    "limit": 3,
+    "expire_hours": 24,
+    "whitelist": ["127.0.0.1", "::1", "localhost"],
+    "firewall_format": "iptables",
+    "block_list_file": "data/block-list.json"
   }
 }

@@ -1,0 +1,1 @@
+{"timestamp": "2026-03-23T13:29:35.458439+00:00", "attack_types": ["prompt_injection"], "severity": "MEDIUM", "score": 60, "description": "PI: 忽略指令繞過; PI: 越獄嘗試", "source": "stdin", "llm_verdict": false, "action_taken": "拒絕此訊息並記錄攻擊嘗試"}

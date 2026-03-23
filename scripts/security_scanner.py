@@ -373,6 +373,17 @@ def scan_directory(dirpath):
         except Exception as e:
             results.append({"file": filepath, "error": str(e)})
 
+    # Check canary token coverage
+    canary_coverage = _check_canary_coverage(dirpath)
+    if canary_coverage is not None:
+        if not canary_coverage["has_canary"]:
+            results.append({
+                "file": "(canary token check)",
+                "score": 0,
+                "risk": "INFO",
+                "details": ["No canary tokens detected — consider deploying canary tokens for breach detection"],
+            })
+
     # Check .gitignore for .env
     gitignore_ok = False
     gitignore_path = os.path.join(dirpath, ".gitignore")
@@ -381,6 +392,13 @@ def scan_directory(dirpath):
             content = f.read()
             gitignore_ok = ".env" in content
 
+    recommendations = [
+        "修復所有 CRITICAL 和 HIGH 問題後再部署" if max_score > 60 else "可以部署，但建議關注 MEDIUM 問題" if max_score > 30 else "安全檢查通過",
+        "確保 .env 已加入 .gitignore" if not gitignore_ok else ".gitignore 已包含 .env ✓",
+    ]
+    if canary_coverage is not None and not canary_coverage["has_canary"]:
+        recommendations.append("建議部署 canary token（python3 canary_token.py --mode generate）偵測憑證洩漏")
+
     return {
         "score": max_score,
         "risk_level": risk_level(max_score),
@@ -388,12 +406,31 @@ def scan_directory(dirpath):
         "issues_found": len(results),
         "attack_types": list(all_types),
         "gitignore_has_env": gitignore_ok,
+        "canary_coverage": canary_coverage,
         "file_results": results[:20],
-        "recommendations": [
-            "修復所有 CRITICAL 和 HIGH 問題後再部署" if max_score > 60 else "可以部署，但建議關注 MEDIUM 問題" if max_score > 30 else "安全檢查通過",
-            "確保 .env 已加入 .gitignore" if not gitignore_ok else ".gitignore 已包含 .env ✓",
-        ],
+        "recommendations": recommendations,
     }
+
+
+def _check_canary_coverage(dirpath):
+    """Check if canary tokens are deployed. Returns dict or None if canary module unavailable."""
+    canary_tokens_file = os.path.join(SKILL_DIR, "data", "canary-tokens.json")
+    if not os.path.exists(canary_tokens_file):
+        return {"has_canary": False, "active_count": 0, "message": "No canary tokens file found"}
+    try:
+        with open(canary_tokens_file, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        tokens = data.get("tokens", [])
+        active = [t for t in tokens if t.get("status") == "active"]
+        triggered = [t for t in tokens if t.get("triggered_count", 0) > 0]
+        return {
+            "has_canary": len(active) > 0,
+            "active_count": len(active),
+            "total_count": len(tokens),
+            "triggered_count": len(triggered),
+        }
+    except (json.JSONDecodeError, IOError):
+        return None
 
 
 def improve():
@@ -577,6 +614,21 @@ def main():
     print(json.dumps(report, ensure_ascii=False, indent=2))
     if not args.no_log:
         log_result(report, source="stdin")
+
+    # Auto-trigger honeypot when attack detected
+    if report.get("score", 0) >= 60 and not args.no_log:
+        try:
+            from honeypot import honeypot_respond
+            honeypot_data = honeypot_respond(text, ip=os.environ.get("REMOTE_IP"))
+            report["honeypot_triggered"] = True
+            report["honeypot_response_type"] = honeypot_data.get("type", "unknown")
+            print(json.dumps({
+                "honeypot": "activated",
+                "response_type": honeypot_data.get("type"),
+                "message": "蜜罐已啟動，攻擊行為已記錄",
+            }, ensure_ascii=False, indent=2), file=sys.stderr)
+        except ImportError:
+            pass
 
 
 if __name__ == "__main__":
